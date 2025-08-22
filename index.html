@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TFI Banisa — Telugu Cinema Quiz (Zero-Budget)</title>
+  <style>
+    :root{
+      --bg:#0b0f17; --card:#141b28; --muted:#8ea0b5; --text:#eaf2ff; --accent:#6ee7ff; --good:#22c55e; --bad:#ef4444; --gold:#fbbf24;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Noto Sans','Noto Sans Telugu',sans-serif;background:linear-gradient(120deg,#0b0f17,#0e1524 40%,#0b0f17);color:var(--text);min-height:100vh;}
+    .wrap{max-width:900px;margin:0 auto;padding:24px}
+    .card{background:var(--card);border:1px solid #1f2937;padding:24px;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+    h1{font-size:2.2rem;margin:0 0 10px;letter-spacing:.5px}
+    h2{font-size:1.4rem;margin:18px 0 8px;color:#dbeafe}
+    p{color:var(--muted);line-height:1.65}
+    .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+    .btn{appearance:none;border:1px solid #253043;background:#0f1624;color:var(--text);padding:10px 14px;border-radius:12px;cursor:pointer;transition:.2s;}
+    .btn.primary{background:linear-gradient(90deg,#1e293b,#0f172a);border-color:#2c3a58}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+    .btn.good{border-color:#1f6e3b;background:#0f1f17}
+    .btn.bad{border-color:#6e1f1f;background:#1e0f12}
+    input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #2a3a55;background:#0d1422;color:var(--text)}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid #253043;background:#0f1624;font-size:.9rem;color:#c7d2fe}
+    .badge{display:inline-block;padding:6px 10px;border-radius:10px;background:#0f172a;border:1px solid #243354;color:#cbd5e1}
+    .timer{font-variant-numeric:tabular-nums;font-weight:700}
+    .meter{height:10px;background:#0f172a;border:1px solid #243354;border-radius:999px;overflow:hidden}
+    .meter>span{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#22d3ee);width:0%}
+    .hint{background:#0f172a;border:1px dashed #2a3a55;border-radius:12px;padding:10px 12px;color:#cbd5e1}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+    .title{font-weight:800;letter-spacing:.6px}
+    .level-card{cursor:pointer;transition:.2s}
+    .level-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+    .muted{color:var(--muted)}
+    .center{display:flex;justify-content:center;align-items:center}
+    .big{font-size:3rem}
+    .trophy{filter:drop-shadow(0 6px 20px rgba(251,191,36,.35))}
+    .sr{position:absolute;left:-9999px}
+    .footer{margin-top:20px;text-align:center;color:#8fa4c2;font-size:.9rem}
+    .kicker{font-size:.9rem;color:#9fb3d8}
+    code.inline{background:#0b1220;border:1px solid #1b2946;padding:2px 6px;border-radius:8px;color:#cbd5e1}
+  </style>
+  <!--
+    TFI Banisa — Zero-Budget single-file web quiz.
+    How to use:
+      1) Save this file as index.html and open it in any browser.
+      2) Edit the LEVELS array (at bottom) to add your own Telugu cinema questions.
+      3) Deploy for free via GitHub Pages / Netlify / Vercel.
+    Notes:
+      - Timer, hints, lives, levels, and local progress are included.
+      - Matching ignores case, spaces, and punctuation. Add alternateAnswers if needed.
+      - Keep dialogue quotes short to avoid copyright issues; paraphrase when possible.
+  -->
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="screen-start" role="region" aria-labelledby="start-title">
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="kicker">🎬 Telugu Film Industry Quiz</div>
+          <h1 id="start-title">TFI Banisa</h1>
+          <p>Guess the <strong>movie title</strong> from a hint or famous line. Beat the <span class="badge">timer</span>, survive with your <span class="badge">lives</span>, and conquer each level to earn the ultimate title: <span class="badge" style="border-color:#614500;background:#1f1500;color:var(--gold)">TFI Banisa</span> 👑</p>
+        </div>
+        <div class="center" aria-hidden="true">
+          <div class="big trophy">🏆</div>
+        </div>
+      </div>
+
+      <h2>Player</h2>
+      <div class="row">
+        <input id="playerName" type="text" placeholder="Enter your name (optional)" aria-label="Player name" />
+        <button class="btn primary" id="btnStart">Start</button>
+      </div>
+
+      <h2 style="margin-top:22px">Levels</h2>
+      <p class="muted">Finish a level to unlock the next. Your progress is saved locally.</p>
+      <div id="levelsGrid" class="grid" aria-live="polite"></div>
+
+      <div class="footer">Zero-budget build • Single HTML file • Made for TFI fans ❤️</div>
+    </div>
+
+    <div class="card" id="screen-quiz" hidden>
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <span class="pill" id="pillLevel">Level</span>
+          <span class="pill" id="pillLives">Lives: 3</span>
+          <span class="pill" id="pillScore">Score: 0</span>
+        </div>
+        <div class="row">
+          <span class="pill">⏳ <span class="timer" id="timeLeft">00</span>s</span>
+          <span class="pill">🏅 <span id="qIndex">1</span>/<span id="qTotal">1</span></span>
+        </div>
+      </div>
+
+      <div style="margin:14px 0" class="meter" aria-hidden="true"><span id="timeBar"></span></div>
+
+      <h2 id="prompt">Prompt…</h2>
+      <div id="hints"></div>
+
+      <div class="row" style="margin-top:10px">
+        <input id="answer" type="text" placeholder="Type movie name… (e.g., Baahubali)" aria-label="Your answer" />
+        <button class="btn good" id="btnSubmit">Submit</button>
+        <button class="btn" id="btnHint">Get Hint (−3 pts)</button>
+        <button class="btn" id="btnSkip">Skip (−1 life)</button>
+      </div>
+
+      <p id="feedback" class="muted" aria-live="polite" style="min-height:24px;margin-top:8px"></p>
+    </div>
+
+    <div class="card" id="screen-level-complete" hidden>
+      <h1>Level Complete 🎉</h1>
+      <p id="levelResultText" class="muted"></p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="btnNextLevel">Next Level</button>
+        <button class="btn" id="btnRestartLevel">Replay Level</button>
+        <button class="btn" id="btnHome1">Home</button>
+      </div>
+    </div>
+
+    <div class="card" id="screen-game-over" hidden>
+      <h1>Out of Lives 💥</h1>
+      <p class="muted">No worries! You can replay the level and try new strategies. Use hints wisely and type quickly.</p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn bad" id="btnRetry">Retry Level</button>
+        <button class="btn" id="btnHome2">Home</button>
+      </div>
+    </div>
+
+    <div class="card" id="screen-grand-title" hidden>
+      <h1>👑 You are TFI Banisa!</h1>
+      <p class="muted">Legend! You conquered all levels. Share the file with friends or host it online for free.</p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="btnReplayAll">Replay from Level 1</button>
+        <button class="btn" id="btnHome3">Home</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ------------------------------
+    // Utility helpers
+    // ------------------------------
+    const $ = sel => document.querySelector(sel);
+    const sleep = ms => new Promise(r=>setTimeout(r,ms));
+    const store = {
+      get(key, fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback }catch{return fallback} },
+      set(key, val){ localStorage.setItem(key, JSON.stringify(val)) }
+    };
+
+    function normalize(s){
+      return (s||"")
+        .toString()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu,'') // remove spaces & punctuation
+        .trim();
+    }
+
+    function fmtSec(n){ return String(n).padStart(2,'0') }
+
+    function renderLevelsGrid(){
+      const container = $('#levelsGrid');
+      container.innerHTML = '';
+      const progress = store.get('tfi_unlocked', 1); // 1-based index of unlocked levels
+      LEVELS.forEach((lvl, i)=>{
+        const idx = i+1;
+        const locked = idx>progress;
+        const div = document.createElement('div');
+        div.className = 'card level-card';
+        div.innerHTML = `
+          <div class="title">${lvl.name}</div>
+          <p class="muted" style="margin:6px 0 10px">${lvl.description}</p>
+          <div class="row">
+            <span class="pill">🧠 ${lvl.questions.length} Qs</span>
+            <span class="pill">⏳ ${lvl.timeLimit}s</span>
+            <span class="pill">❤️ ${lvl.lives} lives</span>
+            <span class="pill">🏅 ${lvl.title}</span>
+            ${locked?'<span class="pill">🔒 Locked</span>':'<span class="pill">✅ Unlocked</span>'}
+          </div>`;
+        div.style.opacity = locked? .6:1;
+        div.onclick = ()=> startLevel(i, locked);
+        container.appendChild(div);
+      })
+    }
+
+    // ------------------------------
+    // Game state
+    // ------------------------------
+    const state = {
+      levelIndex: 0,
+      qIndex: 0,
+      score: 0,
+      lives: 3,
+      timer: 0,
+      timeId: null,
+      currentQScore: 10,
+      playerName: ''
+    };
+
+    function show(id){
+      for(const el of document.querySelectorAll('.card')) el.hidden = true;
+      $(id).hidden = false;
+    }
+
+    function startLevel(i, locked){
+      if(locked) return alert('Finish previous level to unlock this one.');
+      state.levelIndex = i;
+      state.qIndex = 0;
+      state.score = 0;
+      state.lives = LEVELS[i].lives;
+      state.playerName = $('#playerName').value.trim();
+      $('#pillLevel').textContent = LEVELS[i].name;
+      $('#pillLives').textContent = `Lives: ${state.lives}`;
+      $('#pillScore').textContent = `Score: ${state.score}`;
+      $('#qTotal').textContent = LEVELS[i].questions.length;
+      show('#screen-quiz');
+      nextQuestion(true);
+    }
+
+    function nextQuestion(reset=false){
+      const lvl = LEVELS[state.levelIndex];
+      if(state.qIndex >= lvl.questions.length){
+        // level complete
+        const lastLevel = state.levelIndex === LEVELS.length-1;
+        $('#levelResultText').textContent = `${lvl.title} achieved! Score: ${state.score}.`;
+        show('#screen-level-complete');
+        if(!lastLevel){
+          $('#btnNextLevel').style.display = '';
+        }else{
+          $('#btnNextLevel').style.display = 'none';
+          show('#screen-grand-title');
+        }
+        // unlock next
+        const unlocked = store.get('tfi_unlocked',1);
+        if(unlocked < state.levelIndex+2){
+          store.set('tfi_unlocked', state.levelIndex+2);
+        }
+        renderLevelsGrid();
+        return;
+      }
+      const q = lvl.questions[state.qIndex];
+      state.currentQScore = 10;
+      $('#qIndex').textContent = state.qIndex+1;
+      $('#prompt').textContent = q.prompt;
+      $('#hints').innerHTML = '';
+      $('#feedback').textContent = '';
+      $('#answer').value = '';
+      startTimer(lvl.timeLimit);
+      $('#answer').focus();
+    }
+
+    function startTimer(seconds){
+      clearInterval(state.timeId);
+      state.timer = seconds;
+      $('#timeLeft').textContent = fmtSec(state.timer);
+      $('#timeBar').style.width = '100%';
+      const total = seconds;
+      state.timeId = setInterval(()=>{
+        state.timer -= 1;
+        $('#timeLeft').textContent = fmtSec(state.timer);
+        $('#timeBar').style.width = Math.max(0, (state.timer/total)*100) + '%';
+        if(state.timer<=0){
+          clearInterval(state.timeId);
+          loseLife('⏰ Time up!');
+        }
+      },1000);
+    }
+
+    function loseLife(msg){
+      state.lives -= 1;
+      $('#pillLives').textContent = `Lives: ${state.lives}`;
+      $('#feedback').textContent = msg + ' (−1 life)';
+      if(state.lives<=0){
+        show('#screen-game-over');
+      }else{
+        state.qIndex += 1;
+        nextQuestion();
+      }
+    }
+
+    function submitAnswer(){
+      const lvl = LEVELS[state.levelIndex];
+      const q = lvl.questions[state.qIndex];
+      const given = normalize($('#answer').value);
+      const correct = normalize(q.answer);
+      const alts = (q.alternateAnswers||[]).map(normalize);
+      const ok = given && (given===correct || alts.includes(given));
+      if(!ok){
+        $('#feedback').textContent = '❌ Not quite. Try again or use a hint!';
+        return;
+      }
+      clearInterval(state.timeId);
+      state.score += Math.max(1, state.currentQScore);
+      $('#pillScore').textContent = `Score: ${state.score}`;
+      $('#feedback').textContent = '✅ Correct!';
+      state.qIndex += 1;
+      setTimeout(()=> nextQuestion(), 600);
+    }
+
+    function showHint(){
+      const lvl = LEVELS[state.levelIndex];
+      const q = lvl.questions[state.qIndex];
+      const used = $('#hints').querySelectorAll('.hint').length;
+      const next = q.hints[used];
+      if(!next){ $('#feedback').textContent = 'No more hints.'; return; }
+      const div = document.createElement('div');
+      div.className = 'hint';
+      div.textContent = '💡 ' + next;
+      $('#hints').appendChild(div);
+      state.currentQScore -= 3;
+      $('#feedback').textContent = 'Hint used (−3 pts).';
+    }
+
+    // ------------------------------
+    // Wire up UI
+    // ------------------------------
+    $('#btnStart').onclick = ()=>{
+      renderLevelsGrid();
+      window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+    };
+    $('#btnSubmit').onclick = submitAnswer;
+    $('#answer').addEventListener('keydown',e=>{ if(e.key==='Enter') submitAnswer(); });
+    $('#btnHint').onclick = showHint;
+    $('#btnSkip').onclick = ()=> loseLife('⏭️ Skipped');
+
+    $('#btnNextLevel').onclick = ()=> startLevel(state.levelIndex+1,false);
+    $('#btnRestartLevel').onclick = ()=> startLevel(state.levelIndex,false);
+    $('#btnHome1').onclick = $('#btnHome2').onclick = $('#btnHome3').onclick = ()=>{ show('#screen-start'); renderLevelsGrid(); };
+    $('#btnRetry').onclick = ()=> startLevel(state.levelIndex,false);
+
+    // ------------------------------
+    // Level & Questions Data — EDIT HERE
+    // Keep quotes short; paraphrase when possible.
+    // Each question: { prompt, answer, hints:[], alternateAnswers?:[] }
+    // ------------------------------
+    const LEVELS = [
+      {
+        name: 'Level 1 — Fan',
+        title:'Junior Fan',
+        description:'Famous lines & easy clues.',
+        timeLimit: 22,
+        lives: 3,
+        questions: [
+          {
+            prompt: 'This Mahesh Babu film has a cult line about “commitment”…',
+            answer: 'Pokiri',
+            hints: ['Director: Puri Jagannadh','Released in 2006','Antagonist is a ruthless don named Ali Bhai'],
+            alternateAnswers:['pokiri']
+          },
+          {
+            prompt: 'A periodic-table title; Prabhas lifts a shivlinga in this blockbuster.',
+            answer: 'Baahubali',
+            hints: ['Director: S. S. Rajamouli','Two-part epic','Character: Amarendra & Mahendra'],
+            alternateAnswers:['Baahubali: The Beginning','Bahubali','Baahubali The Beginning']
+          },
+          {
+            prompt: 'Chiranjeevi plays dual shades; title means “king of rowdies.”',
+            answer: 'Rowdy Alludu',
+            hints: ['1991 action comedy','Co-star: Divya Bharti','Director: K. Raghavendra Rao']
+          },
+          {
+            prompt: 'A love story set around engineering college; debut for Nithiin.',
+            answer: 'Jayam',
+            hints: ['Director: Teja','Antagonist: Raghu','2002 release']
+          }
+        ]
+      },
+      {
+        name: 'Level 2 — Cinema Premee',
+        title:'Cinema Premee',
+        description:'Songs, tags, and trivia.',
+        timeLimit: 20,
+        lives: 3,
+        questions: [
+          {
+            prompt: 'Which film features the song “Butta Bomma”?',
+            answer: 'Ala Vaikunthapurramuloo',
+            hints: ['Composer: Thaman S','Star: Allu Arjun','2020 Sankranthi release'],
+            alternateAnswers:['AVPL','Ala Vaikunthapuramulo','Ala Vaikunthapuramloo']
+          },
+          {
+            prompt: 'This thriller’s title translates to “The Outlaw”; star speaks very little.',
+            answer: 'Khaidi',
+            hints: ['2022 Lokesh Kanagaraj universe (Telugu dub known)','Prison break vibes','Number-only sequel exists in Tamil (not needed)'],
+            alternateAnswers:['Khaidi (2019)','Kaithi']
+          },
+          {
+            prompt: 'Nani as a producer; a small film with big heart set in a college canteen.',
+            answer: 'HIT: The First Case',
+            hints: ['Waiter is the lead? Nah—trick hint 😉','Vishwak Sen plays cop','Acronym title'],
+            alternateAnswers:['HIT']
+          },
+          {
+            prompt: 'A film named after a beverage shop; title literally mentions “Soda Center”.',
+            answer: 'Sridevi Soda Center',
+            hints: ['Lead: Sudheer Babu','Director: Karuna Kumar','2021 release']
+          }
+        ]
+      },
+      {
+        name: 'Level 3 — Mass Raja',
+        title:'Mass Raja',
+        description:'Directors & harder lines.',
+        timeLimit: 18,
+        lives: 3,
+        questions: [
+          {
+            prompt: 'Identify the film from this vibe: “Athadu… the silent assassin on the run.”',
+            answer: 'Athadu',
+            hints: ['Director: Trivikram Srinivas','Lead: Mahesh Babu','Classic sniper intro']
+          },
+          {
+            prompt: 'Raviteja + Sreenu Vaitla combo. “Nuvvu naku nachav” style comedy timing—but not that film.',
+            answer: 'Venky',
+            hints: ['Train episode comedy','Lead pair: Ravi Teja, Sneha','2004 release']
+          },
+          {
+            prompt: 'A psychological thriller about a taxi driver who records everything.',
+            answer: 'Bluff Master',
+            hints: ['Lead: Satyadev','Remake of a Tamil film “Sathuranga Vettai”? (No—different)','2018+ era indie feel']
+          },
+          {
+            prompt: 'Political drama where the hero becomes CM overnight.',
+            answer: 'Bharat Ane Nenu',
+            hints: ['Director: Koratala Siva','Lead: Mahesh Babu','Song: “Vachadayyo Saami”']
+          }
+        ]
+      },
+      {
+        name: 'Level 4 — Final Boss',
+        title:'TFI Banisa',
+        description:'Mixed hard mode. Earn the crown 👑',
+        timeLimit: 16,
+        lives: 3,
+        questions: [
+          {
+            prompt: 'Detective story set in Vizag with a hero named Arjun Suravaram (but think original).',
+            answer: 'Goodachari',
+            hints: ['Agent story','Lead: Adivi Sesh','Sequel announced later']
+          },
+          {
+            prompt: 'Film with the “interval bang” at Kuntala waterfalls; heroine tied on the cliff.',
+            answer: 'Magadheera',
+            hints: ['Director: S. S. Rajamouli','Reincarnation theme','Leads: Ram Charan, Kajal Aggarwal']
+          },
+          {
+            prompt: 'A DevaDas-like pair-up but with gangster & doctor; Nagarjuna is charming.',
+            answer: 'Devadas',
+            hints: ['2018 buddy comedy','Co-lead: Nani','Director: Sriram Adittya']
+          },
+          {
+            prompt: 'Which film popularized the line “Taggede Le”?',
+            answer: 'Pushpa',
+            hints: ['Director: Sukumar','Lead: Allu Arjun','Red sandalwood smuggling'],
+            alternateAnswers:['Pushpa: The Rise','Pushpa The Rise']
+          }
+        ]
+      }
+    ];
+
+    // Initial render
+    renderLevelsGrid();
+  </script>
+</body>
+</html>
